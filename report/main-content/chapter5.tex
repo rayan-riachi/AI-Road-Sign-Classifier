@@ -1,0 +1,170 @@
+\pagestyle{plain}
+\chapter{The Models}
+\label{chap:models}
+
+Two models were written. The first, a fully connected network, was a learning
+step. The second, a small CNN, is the one that was trained and saved. Both have
+the same input (\shape{B, 3, 128, 128}) and the same output (\shape{B, 2}, one
+logit per class), so either can be used by the training script.
+
+\section{First attempt: a fully connected network}
+
+\code{learning/model\_MLP.py} flattens each image into 49,152 numbers and passes them through two linear
+layers:
+\[
+\shape{B,3,128,128} \xrightarrow{\text{Flatten}} \shape{B,49152}
+\xrightarrow{\text{Linear}} \shape{B,128} \xrightarrow{\text{ReLU}}
+\shape{B,128} \xrightarrow{\text{Linear}} \shape{B,2}.
+\]
+It has $49152 \times 128 + 128 + 128 \times 2 + 2 = 6{,}291{,}842$ parameters,
+three times more than the CNN below. It also treats every pixel on its own, without
+knowing which pixels are neighbours (Chapter~\ref{chap:background}). So what it
+learns about a sign in one part of the image does not help in another part. I
+moved to a CNN and kept the MLP only as a reference.
+
+\section{The CNN used in the project}
+
+\code{src/model\_CNN.py} defines \code{RoadSignModel}, made of two parts:
+\code{features} (two convolution blocks that look for patterns) and
+\code{classifier} (two linear layers that make the decision).
+Figure~\ref{fig:cnn} and Table~\ref{tab:cnn} show the shape of the data after
+every layer.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  every node/.style={font=\scriptsize, align=center},
+  blk/.style={draw, fill=#1, minimum width=0.55cm},
+  arr/.style={-{Stealth[length=1.6mm]}, gray!70!black}]
+% input
+\node[blk=gray!15, minimum height=3.2cm, minimum width=0.5cm] (in) at (0,0) {};
+\node[below=1mm of in] {input\\3$\times$128$\times$128};
+% conv1
+\node[blk=stopblue!25, minimum height=3.2cm, minimum width=0.9cm] (c1) at (1.7,0) {};
+\node[below=1mm of c1] {Conv 3$\times$3\\+ReLU\\16$\times$128$\times$128};
+% pool1
+\node[blk=stopblue!45, minimum height=1.9cm, minimum width=0.9cm] (p1) at (3.4,0) {};
+\node[below=1mm of p1] {MaxPool 2\\16$\times$64$\times$64};
+% conv2
+\node[blk=stopblue!25, minimum height=1.9cm, minimum width=1.4cm] (c2) at (5.3,0) {};
+\node[below=1mm of c2] {Conv 3$\times$3\\+ReLU\\32$\times$64$\times$64};
+% pool2
+\node[blk=stopblue!45, minimum height=1.1cm, minimum width=1.4cm] (p2) at (7.3,0) {};
+\node[below=1mm of p2] {MaxPool 2\\32$\times$32$\times$32};
+% flatten
+\node[blk=gray!15, minimum height=3.2cm, minimum width=0.25cm] (fl) at (8.9,0) {};
+\node[below=1mm of fl] {Flatten\\32,768};
+% fc1
+\node[blk=tlorange!35, minimum height=1.4cm, minimum width=0.25cm] (f1) at (10.1,0) {};
+\node[below=1mm of f1] {Linear\\+ReLU\\64};
+% fc2
+\node[blk=tlorange!60, minimum height=0.45cm, minimum width=0.25cm] (f2) at (11.3,0) {};
+\node[below=1mm of f2] {Linear\\2 logits};
+\foreach \a/\b in {in/c1,c1/p1,p1/c2,c2/p2,p2/fl,fl/f1,f1/f2} \draw[arr] (\a.east) -- (\b.west);
+\draw[gray, decorate, decoration={brace, amplitude=4pt}] (1.2,1.85) -- (8.05,1.85) node[midway, above=4pt, font=\footnotesize\bfseries] {features};
+\draw[gray, decorate, decoration={brace, amplitude=4pt}] (8.7,1.85) -- (11.5,1.85) node[midway, above=4pt, font=\footnotesize\bfseries] {classifier};
+\end{tikzpicture}
+\caption{The CNN in \code{model\_CNN.py}. Block heights show the shrinking image size; widths show the growing number of channels.}
+\label{fig:cnn}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{Layer by layer: output shape for a batch of $B$ images and number of trainable parameters.}
+\label{tab:cnn}
+\small
+\begin{tabular}{@{}llr@{}}
+\toprule
+Layer & Output shape & Parameters \\
+\midrule
+input & \shape{B, 3, 128, 128} & -- \\
+\code{Conv2d(3, 16, 3, padding=1)} & \shape{B, 16, 128, 128} & $16\cdot3\cdot3\cdot3 + 16 = 448$ \\
+\code{ReLU} & \shape{B, 16, 128, 128} & 0 \\
+\code{MaxPool2d(2)} & \shape{B, 16, 64, 64} & 0 \\
+\code{Conv2d(16, 32, 3, padding=1)} & \shape{B, 32, 64, 64} & $32\cdot16\cdot3\cdot3 + 32 = 4{,}640$ \\
+\code{ReLU} & \shape{B, 32, 64, 64} & 0 \\
+\code{MaxPool2d(2)} & \shape{B, 32, 32, 32} & 0 \\
+\code{Flatten} & \shape{B, 32768} & 0 \\
+\code{Linear(32768, 64)} & \shape{B, 64} & $32768\cdot64 + 64 = 2{,}097{,}216$ \\
+\code{ReLU} & \shape{B, 64} & 0 \\
+\code{Linear(64, 2)} & \shape{B, 2} & $64\cdot2 + 2 = 130$ \\
+\midrule
+\textbf{total} & & \textbf{2,102,434} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The saved file \code{best\_road\_sign\_model.pth} holds 8 tensors (a weight
+and a bias for each of the 4 layers) with the shapes above. At 4 bytes per
+number, 2,102,434 parameters take about 8.4\,MB, which is the size of the file.
+
+\section{Design choices}
+
+\begin{description}[style=nextline, leftmargin=0.5cm, noitemsep]
+  \item[Two small convolution blocks.] The task has only two classes that look
+        very different (a red octagon versus a dark box with round lamps), and
+        only 118 images. Two blocks are enough to learn edges, colours and simple
+        shapes. A deeper network would have even more weights to fit to the same
+        few images and would overfit faster.
+  \item[Kernel size 3 with padding 1.] With padding 1, a $3 \times 3$
+        convolution keeps the height and width unchanged, so only the pooling
+        layers change the size ($128 \to 64 \to 32$). This makes the shapes easy
+        to follow. $3 \times 3$ is also the most common kernel size.
+  \item[Channels 3 $\to$ 16 $\to$ 32.] The image gets smaller after each block,
+        but the number of channels grows, so the network can look for more kinds
+        of patterns. Most small CNNs are built this way.
+  \item[Max pooling.] Halving the size twice makes the later layers about 16
+        times cheaper, and the output changes less when the sign moves a little.
+  \item[ReLU.] It is simple and fast, and it is the most common choice. Without
+        it, the layers together could only learn a linear function.
+  \item[Small hidden layer of 64.] The flattened vector has 32,768 values; going
+        straight to 2 outputs would be possible, but a small hidden layer lets the
+        classifier combine features before deciding.
+  \item[No softmax in the model.] \code{nn.CrossEntropyLoss} already applies a
+        softmax inside. Adding another one in the model would be a common bug.
+  \item[No dropout and no batch normalisation.] I left them out to keep the
+        first version simple. Dropout is the first thing I would add against
+        overfitting.
+\end{description}
+
+\paragraph{Where are the parameters?} Table~\ref{tab:cnn} shows that
+\textbf{99.8\,\%} of the parameters are in the first linear layer. The two
+convolution layers together have only 5,088. This is a weak point of the design:
+the first linear layer has one weight for every value of the flattened image, so
+it can easily memorise the training images. One more pooling layer before
+\code{Flatten} would make this layer four times smaller.
+
+\paragraph{How much of the image does one feature see?} Each value after the
+second pooling layer depends only on a $10 \times 10$ pixel window of the
+$128 \times 128$ input. So the convolution part only sees small local patterns,
+such as a piece of a red edge or a round lamp. The decision about the whole
+image is made by the linear layer, which looks at all positions at once.
+
+\section{What the trained network looks at}
+
+Figure~\ref{fig:filters} shows the 16 filters of the first convolution layer of
+the saved model, drawn as tiny $3 \times 3$ colour images. At this small size,
+and after training on only 94 images, they look noisy and are hard to read by
+eye. Each one is simply a different mix of colour differences between
+neighbouring pixels. Their effect is much easier to see on a real image, in
+Figure~\ref{fig:featuremaps}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/filters.png}
+\caption{The 16 learned $3 \times 3$ filters of the first convolution layer (weights rescaled to 0--1 for display).}
+\label{fig:filters}
+\end{figure}
+
+Figure~\ref{fig:featuremaps} shows what happens to a stop sign inside the
+network. After the first layer, different channels highlight the letters, the
+white border or the red area. After the second layer the maps are $64 \times 64$ and harder to read by eye. For this image, 9 of the 32 second-layer channels are
+completely zero after ReLU, meaning those filters do not react to anything in a
+stop sign.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/feature_maps.png}
+\caption{Feature maps for \code{road60.png}. Top: the first 8 of 16 channels after the first convolution and ReLU. Bottom: the 8 most active of 32 channels after the second convolution and ReLU.}
+\label{fig:featuremaps}
+\end{figure}

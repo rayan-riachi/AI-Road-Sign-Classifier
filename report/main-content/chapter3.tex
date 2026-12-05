@@ -1,0 +1,183 @@
+\pagestyle{plain}
+\chapter{The Dataset and How It Was Prepared}
+\label{chap:dataset}
+
+\section{The Kaggle Road Sign Detection dataset}
+
+The images come from the \emph{Road Sign Detection} dataset published on
+Kaggle~\cite{kaggle_roadsign}. It has 877 PNG photos of street scenes and
+1,244 labelled objects in four classes: \code{speedlimit}, \code{crosswalk},
+\code{trafficlight} and \code{stop}. The dataset was made for \emph{object
+detection}, so the labels are not folder names. Instead, every image has one
+XML file in the PASCAL VOC format~\cite{everingham2010pascal}, which lists
+every sign in the picture with a box around it. Here is a shortened example
+(\code{road4.xml}, an image with three traffic lights):
+
+\begin{lstlisting}[style=plain, language=XML]
+<annotation>
+    <filename>road4.png</filename>
+    <size> <width>267</width> <height>400</height> <depth>3</depth> </size>
+    <object>
+        <name>trafficlight</name>
+        <bndbox> <xmin>20</xmin> <ymin>109</ymin> <xmax>81</xmax> <ymax>237</ymax> </bndbox>
+    </object>
+    <object> <name>trafficlight</name> ... </object>
+    <object> <name>trafficlight</name> ... </object>
+</annotation>
+\end{lstlisting}
+
+Because one image can contain several objects, there are more objects (1,244)
+than images (877). Figure~\ref{fig:counts} shows the counts per class. The
+dataset is very unbalanced: speed limit signs appear in 678 images, but stop
+signs in only 91.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/dataset_counts.png}
+\caption{Left: number of labelled objects and number of images per class in the
+whole Kaggle dataset. Right: how the 877 images split for the two-class task.}
+\label{fig:counts}
+\end{figure}
+
+\section{Detection labels versus classification labels}
+
+The classifier needs a simple layout where the folder name \emph{is} the label:
+\begin{lstlisting}[style=plain]
+data/processed/stop/            every image in here is "stop"          (label 0)
+data/processed/traffic_light/   every image in here is "traffic_light" (label 1)
+\end{lstlisting}
+So the first step of the project, \code{src/prepare\_kaggle\_dataset.py}, turns
+the detection labels into classification labels.
+
+\section{The filtering rule}
+
+For each XML file, the script collects the names of all objects into a Python
+\code{set}. A set removes duplicates, so an image with two stop signs gives just
+\code{\{"stop"\}}. Then the \emph{whole} set is compared to the target:
+
+\begin{table}[htbp]
+\centering
+\caption{What \code{prepare\_kaggle\_dataset.py} does with each kind of image.}
+\label{tab:filter}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Set of class names in the XML & Action & Number of images \\
+\midrule
+\code{\{"stop"\}} & copy to \code{stop/} & 65 \\
+\code{\{"trafficlight"\}} & copy to \code{traffic\_light/} & 53 \\
+stop or trafficlight + another class & skip (mixed) & 63 \\
+only \code{speedlimit} and/or \code{crosswalk} & skip & 696 \\
+\midrule
+total & & 877 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Why compare the whole set?} If the code used
+\code{"stop" in classes} instead of \code{classes == \{"stop"\}}, an image with
+both a stop sign and a speed limit sign would be put in the stop folder. The
+model would then be told ``this whole picture is a stop sign'' even though half
+of it is something else. Using exact equality keeps the labels clean. The cost
+is that 63 useful images are thrown away. Their breakdown is: traffic light with
+crosswalk (19), traffic light with crosswalk and speed limit (12), stop with
+speed limit (10), stop with traffic light and crosswalk (10), traffic light with
+speed limit (6), stop with traffic light (4), and stop with crosswalk (2).
+
+\paragraph{Other choices in the script.}
+\begin{itemize}[noitemsep]
+  \item The class is called \code{trafficlight} in the XML but the folder is
+        named \code{traffic\_light}. The script links the two names by hand.
+  \item The \emph{whole} image is copied. The bounding box is not used to crop
+        the sign. This was the simplest option, but it means the model also sees
+        the background. Section~\ref{sec:why-stop-fails} shows that this has an
+        important effect.
+  \item \code{shutil.copy} is used, not move, so the original Kaggle data is never changed.
+  \item If an XML file has no \code{<filename>} or the image is missing, the file is skipped.
+  \item Old files in the output folders are not deleted first. If the rule is
+        changed, the processed folders must be emptied by hand before re-running.
+\end{itemize}
+
+\section{Checking the counts before copying}
+
+Before copying anything, the script \code{checks/check\_kaggle\_annotations.py}
+was used to see how many images the rule would keep. It uses the same set logic
+and prints:
+\begin{lstlisting}[style=plain]
+Pure stop images: 65
+Pure trafficlight images: 53
+Mixed images containing stop or trafficlight: 63
+\end{lstlisting}
+These numbers showed early on that the dataset would be small, and this
+explains a lot of what happens later during training.
+
+\section{The final prepared dataset}
+\label{sec:final-dataset}
+
+Figure~\ref{fig:samples} shows some prepared images. The stop images are often
+close-ups where the sign fills most of the picture. The traffic light images are
+more often taken from below, with sky and buildings around.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/samples.png}
+\caption{Example images from \code{data/processed}. Top: stop (label 0). Bottom: traffic\_light (label 1).}
+\label{fig:samples}
+\end{figure}
+
+Two details about the prepared folder:
+\begin{enumerate}[noitemsep]
+  \item \code{stop/} contains 64 of the 65 pure Kaggle stop images.
+        \code{road876.png} is not there. It was removed by hand at some point
+        (Section~\ref{sec:why-stop-fails} shows that its label is doubtful). It is still in the raw data.
+  \item \code{stop/} also contains \code{Canada\_Stop\_sign.svg.png}, a clean
+        drawing of a stop sign that does \emph{not} come from Kaggle. It was added to
+        test the prediction script, but because it is inside the class folder, it
+        was also used as a training image.
+\end{enumerate}
+So the dataset that was used for training has $64 + 1 = 65$ stop images and 53
+traffic light images, \textbf{118 in total}, split into 94 training and 24
+held-out images. I left the folder as it is so that it still matches the saved
+model.
+
+\begin{table}[htbp]
+\centering
+\caption{Content of \code{data/processed} used for training.}
+\label{tab:final}
+\begin{tabular}{@{}lrrl@{}}
+\toprule
+Class (label) & Kaggle images & Other images & Total \\
+\midrule
+stop (0) & 64 & 1 (\code{Canada\_Stop\_sign.svg.png}) & 65 \\
+traffic\_light (1) & 53 & 0 & 53 \\
+\midrule
+total & 117 & 1 & 118 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The two classes are fairly balanced (55\,\% stop, 45\,\% traffic light), so a
+model that always answers ``stop'' would only reach about 55\,\%. All 118 files
+are PNG images stored as RGBA (with a transparency channel), and they come in
+several sizes, the most common being $300 \times 400$, $267 \times 400$ and
+$400 \times 267$ pixels. Both facts matter for the next chapter.
+
+\section{How big are the signs in the pictures?}
+\label{sec:box-size}
+
+The XML files also contain the bounding boxes, so I measured how much of each
+picture the sign covers. Figure~\ref{fig:boxsize} shows this for the
+two classes. The difference is large: in the pure stop images the median stop
+sign covers \textbf{12.9\,\%} of the image, while a traffic light covers only
+\textbf{2.2\,\%}. So in this dataset ``stop'' pictures are mostly
+close-ups and ``traffic light'' pictures are mostly wide street views. A model
+can use this difference as a shortcut, and Chapter~\ref{chap:results} shows
+that this is what happened.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/box_size.png}
+\caption{Size of each labelled box as a percentage of the image area, for the 65
+pure stop images and the 53 pure traffic light images (log scale).}
+\label{fig:boxsize}
+\end{figure}

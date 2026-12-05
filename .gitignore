@@ -1,0 +1,24 @@
+# Python virtual environments
+venv*/
+.venv/
+
+# Python cache files
+__pycache__/
+*.pyc
+
+# PyCharm settings
+.idea/
+
+# Kaggle data is not stored here, download it again (see README)
+data/
+
+# LaTeX build files
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.bbl
+*.blg
+*.synctex.gz

@@ -1,0 +1,111 @@
+\pagestyle{plain}
+\chapter{Project Structure and How to Run It}
+\label{app:structure}
+
+\section{Folder layout}
+
+\begin{lstlisting}[style=plain]
+AI-Road-Sign-Classifier/
+|-- README.md, requirements.txt, .gitignore
+|-- data/                             (not in the repo, see below)
+|   |-- raw/kaggle_road_sign/         877 images + 877 XML files (Kaggle download)
+|   `-- processed/                    118 images used for training
+|       |-- stop/                     65 images (label 0)
+|       `-- traffic_light/            53 images (label 1)
+|-- models/best_road_sign_model.pth   trained weights (8.4 MB)
+|-- src/                              the pipeline
+|   |-- prepare_kaggle_dataset.py
+|   |-- road_sign_dataset.py
+|   |-- model_CNN.py
+|   |-- train.py
+|   `-- predict_one_image.py
+|-- checks/                           small test scripts
+|   |-- check_kaggle_annotations.py, check_dataset.py
+|   `-- image_to_tensor.py, test_dataloader.py
+|-- learning/                         learning experiments
+|   |-- learning_CNN.py
+|   `-- model_MLP.py
+`-- report/                           LaTeX source of this report
+    |-- main.tex, references.bib, preliminary-pages/, main-content/, appendices/
+    |-- figures/                      all figures (made by analysis/report_figures.py)
+    `-- analysis/report_figures.py    makes the numbers and figures of the report
+\end{lstlisting}
+
+The \code{data/} folder is not stored in the repository. The Kaggle images can be
+downloaded again and put in \code{data/raw/kaggle\_road\_sign/}, and
+\code{prepare\_kaggle\_dataset.py} then rebuilds \code{data/processed/}.
+Section~\ref{sec:final-dataset} explains the two small differences between that
+result and the folder that was used to train the saved model.
+
+\section{What each script does}
+
+\begin{table}[htbp]
+\centering
+\caption{All Python scripts of the project.}
+\label{tab:scripts}
+\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{5.2cm}X@{}}
+\toprule
+Script & Purpose \\
+\midrule
+\code{src/prepare\_kaggle\_dataset.py} & Reads the XML files and copies pure stop and pure traffic light images into \code{data/processed}. \\
+\code{src/road\_sign\_dataset.py} & \code{RoadSignDataset} class: folder names to labels, RGB, resize to $128 \times 128$, tensor. \\
+\code{src/model\_CNN.py} & The CNN that is trained and used (2,102,434 parameters). \\
+\code{src/train.py} & 80/20 split, 50 epochs, Adam, cross-entropy, saves the best model to \code{models/}. \\
+\code{src/predict\_one\_image.py} & Asks for an image path and prints the predicted class and the softmax scores. \\
+\code{checks/check\_kaggle\_annotations.py} & Counts pure and mixed images in the XML files (65 / 53 / 63). Copies nothing. \\
+\code{checks/check\_dataset.py} & First test of the folder-to-label idea; prints every file and its label. \\
+\code{checks/image\_to\_tensor.py} & Shows the shape and range of one image after pre-processing. \\
+\code{checks/test\_dataloader.py} & Checks the Dataset and the DataLoader batch shapes before training. \\
+\code{learning/learning\_CNN.py} & One $2 \times 2$ convolution on a $3 \times 3$ example, checkable by hand. \\
+\code{learning/model\_MLP.py} & The first, fully connected model (not used by \code{train.py}). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{How to run the project}
+
+All commands are run from the project folder. Every script builds its paths from
+its own location, so the scripts also work when started from another folder or
+with the Run button in PyCharm.
+
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}[style=plain]
+pip install -r requirements.txt
+
+python checks/check_kaggle_annotations.py     optional, prints 65 / 53 / 63
+python src/prepare_kaggle_dataset.py          only needed if data/processed is empty
+python checks/test_dataloader.py              optional, checks the batch shapes
+python src/train.py                           about 50 lines of output, saves the model
+python src/predict_one_image.py               then type or paste an image path
+\end{lstlisting}
+\end{minipage}
+
+
+Running \code{train.py} again will overwrite \code{models/best\_road\_sign\_model.pth}.
+Because no random seed is set, a new run gives a different split and
+different results (see Section~\ref{sec:limits-results}), so it is a good idea to copy the current model somewhere
+first.
+
+\section{Re-creating the numbers of the report}
+
+The dataset counts, the box sizes, the results on the 118 prepared and the 50
+unseen images, and all the figures come from one script:
+\begin{lstlisting}[style=plain]
+python report/analysis/report_figures.py
+\end{lstlisting}
+It prints the numbers and saves the figures in \code{report/figures/}. Part of
+its output:
+\begin{lstlisting}[style=plain]
+images: 877  objects: 1244
+pure stop: 65  pure trafficlight: 53  mixed: 63
+pure stop images not in data/processed/stop: ['road876.png']
+files in data/processed/stop that are not pure Kaggle stop images:
+    ['Canada_Stop_sign.svg.png']
+median box area %: stop (pure) 12.9, traffic light (pure) 2.2,
+    stop (all mixed) 1.9, stop (the 13 unseen stop images) 0.5
+parameters: 2102434
+prepared images confusion [true][pred]: [[62, 3], [3, 50]]
+unseen images confusion [true][pred]: [[3, 10], [4, 33]]  accuracy 36/50
+\end{lstlisting}
+

@@ -1,0 +1,38 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% ABSTRACT
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\chapter*{{Abstract}\\ of the Project Report of}
+\addcontentsline{toc}{chapter}{ABSTRACT}
+\pagestyle{plain}
+
+\begin{tabbing}
+\underline{\normalsize{Rayan Riachi}}\quad\quad
+for\quad\quad\=\underline{Personal Project}\\
+\>\underline{Major}: Electrical and Computer Engineering
+\end{tabbing}
+\vspace{0.5cm} Title: \underline{AI Road Sign Classifier: a CNN for Stop Signs and Traffic Lights}\\
+
+\vspace{0.5cm}
+
+\noindent This report describes a small image classifier, written in Python
+with PyTorch, that decides whether a photo shows a stop sign or a traffic
+light. The images come from the Kaggle \emph{Road Sign Detection} dataset,
+which has 877 street photos labelled with XML files for object detection. A
+preparation script reads the XML labels and keeps only the photos that contain
+a single target class, giving 65 stop and 53 traffic light images. Every image
+is converted to RGB, resized to $128 \times 128$ pixels and turned into a
+tensor of shape \shape{3, 128, 128}. A simple fully connected network was written first to learn the basics. Then a
+convolutional neural network (two convolution and pooling blocks followed by two
+linear layers, 2.1 million parameters) was trained for 50 epochs with the Adam
+optimizer and cross-entropy loss. On a random held-out set of 24 images, the best accuracy was 91.67\,\%
+(22 out of 24) at epoch 10. After that, training accuracy reached 100\,\% while
+held-out accuracy dropped to 75\,\%, which is clear overfitting.
+
+The saved model was then tested on 50 Kaggle images it had never seen, where a
+stop sign or a traffic light appears together with other signs. It classified 36 of them correctly: 33 out of 37 traffic light
+images but only 3 out of 13 stop sign images. The bounding boxes show why: in the training images the median stop sign fills about 13\,\% of
+the picture, while in the new images it fills only about 0.5\,\%. The model seems to
+have learned ``close-up sign means stop, street scene means traffic light''.
+The report ends with the main limitations and a list of improvements. The most
+important one is to crop the signs using the bounding boxes.

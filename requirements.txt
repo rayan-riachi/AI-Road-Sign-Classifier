@@ -1,0 +1,7 @@
+# Python 3.12
+torch==2.8.0
+torchvision==0.23.0
+pillow==12.2.0
+numpy==2.4.6
+# only needed for report/analysis/report_figures.py
+matplotlib

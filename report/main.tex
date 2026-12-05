@@ -1,0 +1,146 @@
+\documentclass[12pt, a4paper]{report}
+\textheight23cm \textwidth15cm
+\oddsidemargin0.46cm \evensidemargin0.46cm \topmargin-0.5cm
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% AI Road Sign Classifier - project report
+% Based on the AUB thesis LaTeX template (approval page and release form removed).
+% Compile:  pdflatex main  ->  bibtex main  ->  pdflatex main  ->  pdflatex main
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%------- PACKAGES (from the template) -------%
+\usepackage{graphicx}
+\usepackage{latexsym}
+\usepackage{color}
+\usepackage{subcaption}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsxtra}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=magenta,
+    urlcolor=cyan,
+    citecolor=blue,
+}
+
+%------- PACKAGES (added for this report) -------%
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[table]{xcolor}
+\usepackage{listings}
+\usepackage{upquote}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,decorations.pathreplacing}
+\usepackage{url}
+\setlength{\emergencystretch}{2.5em}
+
+\usepackage{titlesec}
+\titleformat{\chapter}[display]
+  {\normalfont\Huge\scshape\filcenter}{\chaptertitlename\ \thechapter}{16pt}{\Huge}
+\titleformat{\section}{\large\bfseries}{\thesection}{1em}{}
+\titleformat{\subsection}{\bfseries}{\thesubsection}{1em}{\itshape}
+\titleformat{\subsubsection}{\itshape}{\thesubsubsection}{1em}{}
+
+% Colours used in the figures: stop = blue, traffic light = orange
+\definecolor{stopblue}{HTML}{257DE0}
+\definecolor{tlorange}{HTML}{F47230}
+\definecolor{codebg}{HTML}{F7F7F7}
+\definecolor{codecomment}{HTML}{4E7A4E}
+\definecolor{codekw}{HTML}{1F4E9A}
+\definecolor{codestr}{HTML}{9A3B1F}
+
+\lstdefinestyle{py}{
+  language=Python,
+  basicstyle=\ttfamily\scriptsize,
+  keywordstyle=\color{codekw}\bfseries,
+  commentstyle=\color{codecomment},
+  stringstyle=\color{codestr},
+  backgroundcolor=\color{codebg},
+  numbers=left, numberstyle=\tiny\color{gray}, numbersep=6pt,
+  breaklines=true, breakatwhitespace=false, showstringspaces=false,
+  columns=fullflexible, keepspaces=true, tabsize=4,
+  frame=single, rulecolor=\color{gray!40},
+  morestring=[s]{"""}{"""},
+}
+\lstdefinestyle{plain}{
+  basicstyle=\ttfamily\small, columns=fullflexible, keepspaces=true,
+  backgroundcolor=\color{codebg}, frame=single, rulecolor=\color{gray!40},
+  breaklines=true, language={}, numbers=none,
+}
+\lstset{style=py}
+
+% \code{...}: typewriter text that may break after an underscore (no hyphen is added)
+\newcommand{\codeus}{\textunderscore\allowbreak}
+\newcommand{\code}[1]{{\ttfamily\let\_\codeus #1}}
+\newcommand{\shape}[1]{\texttt{[#1]}}
+
+\begin{document}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Title page
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\pagestyle{empty}
+\include{preliminary-pages/titlepage}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Acknowledgments
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\include{preliminary-pages/acknowledgments}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Abstract
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\include{preliminary-pages/abstract}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Table of contents
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\pagestyle{plain}
+\renewcommand*\contentsname{Table of Contents}
+\setcounter{tocdepth}{1}  % chapters and sections only
+\tableofcontents
+
+
+\newpage
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Abbreviations
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\newpage \pagestyle{plain}
+\include{preliminary-pages/abbreviations}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Chapters
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\include{main-content/chapter1}   % Introduction
+\include{main-content/chapter2}   % Background
+\include{main-content/chapter3}   % Dataset and preparation
+\include{main-content/chapter4}   % Loading and pre-processing
+\include{main-content/chapter5}   % The models
+\include{main-content/chapter6}   % Training and results
+\include{main-content/chapter7}   % Limitations and future work
+\include{main-content/chapter8}   % Conclusion
+\newpage
+\appendix
+
+\include{appendices/appendixA}    % Project structure and how to run
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Bibliography
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{BIBLIOGRAPHY}
+\renewcommand{\bibname}{Bibliography}
+\bibliographystyle{ieeetr}
+\bibliography{references}
+
+\end{document}

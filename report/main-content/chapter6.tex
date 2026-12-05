@@ -1,0 +1,234 @@
+\pagestyle{plain}
+\chapter{Training and Results}
+\label{chap:results}
+
+\section{Training set-up}
+
+Training is done by \code{src/train.py}. Table~\ref{tab:setup} lists all the
+settings and the reason for each one.
+
+\begin{table}[htbp]
+\centering
+\caption{Training settings in \code{train.py}.}
+\label{tab:setup}
+\small
+\begin{tabularx}{\textwidth}{@{}llX@{}}
+\toprule
+Setting & Value & Why \\
+\midrule
+Model & \code{RoadSignModel} (CNN) & from \code{model\_CNN.py}, Chapter~\ref{chap:models} \\
+Data split & 94 train / 24 held out & \code{random\_split} with 80\,\% / 20\,\%, the usual default \\
+Random seed & none & every run gets a different split (see Section~\ref{sec:limits-results}) \\
+Batch size & 12 & small data, CPU; gives 8 weight updates per epoch \\
+Shuffle & train: yes, held out: no & the files are sorted by class, so the training order must be mixed \\
+Loss & \code{CrossEntropyLoss} & standard for picking one class out of several \\
+Optimizer & Adam & adapts the step size per weight, works well without tuning \\
+Learning rate & 0.001 & the standard default for Adam \\
+Epochs & 50 & long enough to see the model start to overfit \\
+Model saving & best held-out accuracy & keeps the best epoch, not the last one \\
+Device & CPU & no GPU needed for this size \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{The training loop}
+
+Every epoch goes through the 8 training batches:
+\begin{lstlisting}
+logits = model(batch_images)          # [12, 3, 128, 128] -> [12, 2]
+loss = loss_fn(logits, batch_labels)  # average loss of the batch
+optimizer.zero_grad()
+loss.backward()
+optimizer.step()
+\end{lstlisting}
+The training accuracy is counted inside this loop with
+\code{logits.argmax(dim=1)}, so it is measured while the weights are still
+changing during the epoch. After that, the 24 held-out images are classified
+inside \code{torch.no\_grad()}.
+
+\paragraph{Keeping the best model.} When the held-out accuracy is strictly higher
+than the best so far, the weights are saved with
+\code{torch.save(model.state\_dict(), ...)}. Because the test is ``$>$'' and not
+``$\geq$'', a later epoch with the same accuracy does not replace the earlier one.
+The script never calls \code{model.train()} or \code{model.eval()}; this is fine
+here because the model has no dropout or batch normalisation, but the calls would
+be needed if those layers are added.
+
+\section{Results of the recorded training run}
+\label{sec:recorded-run}
+
+The console output of the training run that produced the saved model was kept
+for the epochs shown in Table~\ref{tab:run} (the saved log stops at epoch 47).
+Since the held-out set has 24 images, every image is worth $1/24 = 4.17$
+percentage points.
+
+\begin{table}[htbp]
+\centering
+\caption{Recorded accuracies of the training run.}
+\label{tab:run}
+\begin{tabular}{@{}rrrl@{}}
+\toprule
+Epoch & Training acc. & Held-out acc. & Comment \\
+\midrule
+1 & 52.13\,\% & 54.17\,\% (13/24) & close to guessing \\
+10 & 92.55\,\% & \textbf{91.67\,\%} (22/24) & best held-out accuracy, model saved \\
+12 & 94.68\,\% & 91.67\,\% (22/24) & same score, not saved (tie) \\
+20 & 100.00\,\% & 79.17\,\% (19/24) & training set memorised \\
+40 & 100.00\,\% & 75.00\,\% (18/24) & gap stays \\
+47 & 100.00\,\% & 75.00\,\% (18/24) & last epoch in the saved log \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/training.png}
+\caption{Training and held-out accuracy at the recorded epochs. Only these six
+epochs were kept from the console output, so the lines between them are just
+for reading and do not show what happened in between.}
+\label{fig:training}
+\end{figure}
+
+\paragraph{What the numbers show.} In the first 10 epochs, both accuracies go
+up together: the network is learning features that work on new images too.
+After that, the training accuracy keeps going up to 100\,\% while the held-out
+accuracy goes down to 75\,\%. The network has started to memorise the 94
+training images, which is \textbf{overfitting}. This was to be expected: the
+model has about 22,000 weights for every training image. Saving the best epoch
+instead of the last one was therefore an important choice; without it, the
+saved model would be the overfitted one from epoch 50.
+
+\section{Using the model on one image}
+
+\code{src/predict\_one\_image.py} asks for an image path and applies the
+\emph{same} pre-processing as in training. The model expects a batch, so
+\code{unsqueeze(0)} adds a batch dimension (\shape{3, 128, 128} $\to$
+\shape{1, 3, 128, 128}). Then the script loads the saved weights and prints the
+result. Example:
+\begin{lstlisting}[style=plain]
+Enter image path: data/processed/stop/road60.png
+Prediction: stop
+Confidence: 0.9887
+Class probabilities:
+stop : 0.9887
+traffic_light : 0.0113
+\end{lstlisting}
+The ``confidence'' is the softmax score of the chosen class. It shows how much
+the model prefers one class over the other, but it is not the probability of
+being right. \code{road60.png} was a training image, so this is only a demo,
+not a test.
+
+\section{A fair check of the saved model}
+\label{sec:new-eval}
+
+The 91.67\,\% above has two weaknesses: it comes from only 24 images, and those
+same 24 images were used to choose the best epoch, so the number is a little
+optimistic. It is a \emph{validation} score, not a test score, and since the
+random split was not saved, I cannot tell which 24 images they were.
+
+So I ran the saved model (\code{best\_road\_sign\_model.pth}) on two groups of
+images, with the same pre-processing as \code{predict\_one\_image.py}, using the
+script \code{report/analysis/report\_figures.py} (Appendix~\ref{app:structure}).
+
+\paragraph{Group (a): the 118 prepared images.} 94 of these were used for
+training, so this is \emph{not} a test. It only shows that the saved file works
+and which images are hard. The model gets \textbf{112 of 118} right
+(Figure~\ref{fig:confusion}a). It also classifies \code{Canada\_Stop\_sign.svg.png}
+as stop with a score of 0.977, which is expected since it was a training image.
+
+\paragraph{Group (b): 50 images the project never used.} These are the
+``mixed'' Kaggle images from Table~\ref{tab:filter} that contain either a stop
+sign or a traffic light (but not both) together with other signs. Their correct
+answer is clear, and the model has never seen them. Together with
+\code{road876.png} (the pure stop image missing from the folder), there are
+13 stop images and 37 traffic light images. The 14 images that contain both a
+stop sign and a traffic light were left out because they have no single right
+answer. The model gets \textbf{36 of 50} right (72\,\%), but the result is very
+different for the two classes:
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/confusion.png}
+\caption{Confusion matrices of the saved model. (a) The 118 prepared images (mostly training images). (b) 50 Kaggle images never used in the project.}
+\label{fig:confusion}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{Results of the saved model on the 50 unseen images.}
+\label{tab:unseen}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+True class & Images & Correct & Accuracy \\
+\midrule
+traffic\_light (with other signs) & 37 & 33 & 89\,\% \\
+stop (with other signs, or far away) & 13 & 3 & 23\,\% \\
+\midrule
+total & 50 & 36 & 72\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Group (b) is \emph{harder} than the training data, because every image except
+\code{road876.png} also contains signs from other classes. So 72\,\% is not
+``the'' accuracy of the model, only its accuracy on this harder kind of image.
+But it shows a real weakness that the 91.67\,\% hid.
+
+\section{Why the model fails on stop signs}
+\label{sec:why-stop-fails}
+
+Figure~\ref{fig:mistakes} shows some of the mistakes, with the Kaggle boxes
+drawn in (blue: stop, orange: traffic light, grey: other signs).
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/mistakes.png}
+\caption{Examples of wrong predictions on unseen images. The first three contain a stop sign but were called traffic\_light; the last one contains a traffic light but was called stop.}
+\label{fig:mistakes}
+\end{figure}
+
+In all three stop mistakes, the stop sign is small (0.7\,\%, 2.1\,\% and
+0.2\,\% of the image area) and the picture is a wide street scene. Section~\ref{sec:box-size} already showed that in the
+\emph{training} images the median stop sign fills 12.9\,\% of the picture,
+while a traffic light fills only 2.2\,\%. In the 13 unseen stop images, the
+stop signs are even smaller than the traffic lights were: their median size is
+only \textbf{0.5\,\%} of the image.
+
+The most likely explanation is that the model did not really learn ``what a stop
+sign looks like''. Instead, it learned a \emph{shortcut} that works on the
+training data: \emph{a big sign filling the picture means stop; a street view
+with sky and buildings means traffic light}. When a stop sign appears far away
+in a street, the shortcut gives the wrong answer. With only 50 images this
+cannot be proven, but it fits all three stop mistakes. The fourth example is a
+mistake in the other direction (a traffic light scene called ``stop''). Here
+the reason is less clear, since no sign in that picture is large, so the
+shortcut does not explain every error.
+
+This shortcut comes directly from two choices made in the data preparation:
+copying the \emph{whole} image instead of cropping the sign with its bounding
+box, and having so few images that the model could not see enough variety.
+
+\paragraph{Label quality.} The third example, \code{road876.png}, is labelled as
+a pure stop image in the Kaggle XML, but it clearly shows a large speed bump
+warning sign and a ``40'' speed limit sign that are not labelled. The only
+labelled object is a tiny stop sign in the background. So some ``pure'' images
+are not really pure, which is another source of noise in such a small dataset.
+
+\section{Limits of these results}
+\label{sec:limits-results}
+
+\begin{itemize}[noitemsep]
+  \item The held-out set has only 24 images, so one image changes the score by
+        4.17 points, and a different random split gives different numbers. A
+        second run of \code{train.py} (on a copy, so the saved model was kept)
+        reached a best held-out accuracy of 95.83\,\% (23/24) at epoch 7,
+        100\,\% training accuracy from epoch 15, and a held-out accuracy that
+        settled at 79.17\,\%. A third run, on the folder rebuilt by
+        \code{prepare\_kaggle\_dataset.py} (with \code{road876.png} and without
+        the Canada drawing), only peaked at 79.17\,\% (19/24) at epoch 18. So the
+        score depends a lot on the split, and 91.67\,\% is one result from a
+        range of roughly 79 to 96\,\%.
+  \item No random seed was set, so a training run cannot be repeated exactly.
+  \item The best epoch was chosen using the held-out images, so 91.67\,\% is
+        slightly optimistic.
+\end{itemize}

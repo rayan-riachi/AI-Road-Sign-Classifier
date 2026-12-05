@@ -1,0 +1,30 @@
+\pagestyle{plain}
+\chapter{Conclusion}
+\label{chap:conclusion}
+
+In this project I built a full image classifier in Python and PyTorch. I turned
+the XML labels of a Kaggle dataset into two class folders and loaded the images
+as \shape{3, 128, 128} tensors. Then I wrote a fully connected network and a
+CNN, trained the CNN with Adam and cross-entropy loss, and used the saved
+weights to classify new images.
+
+The CNN reached a best held-out accuracy of 91.67\,\% (22 out of 24) after 10
+epochs, and then clearly overfitted. Other random splits gave between 79 and
+96\,\%, so with 24 held-out images this number moves a lot. A check on 50 Kaggle images that were
+never used gave a more realistic picture: 72\,\% overall, good on traffic lights
+(89\,\%) but poor on small stop signs in street scenes (23\,\%). The bounding
+boxes explain why: in the training images, stop signs are big close-ups while
+traffic lights are small parts of street views, so the model learned the type of
+picture more than the sign itself.
+
+The biggest thing I learned is that the way I picked the images decided what the
+model learned, more than the network itself. The 91.67\,\% looked good, but the
+50 unseen images showed the real weakness, so a score on a few held-out images
+is not enough on its own. Saving the best epoch instead of the last one also
+mattered, because the model started to overfit early. Writing the Dataset class
+and the training loop myself made every tensor shape clear, which helped a lot
+whenever something did not work.
+
+The first thing I would do next is to crop the signs with the XML boxes from all
+877 images. This gives more training data and removes the background shortcut at
+the same time. After that, I would keep a separate test set and set a random seed.

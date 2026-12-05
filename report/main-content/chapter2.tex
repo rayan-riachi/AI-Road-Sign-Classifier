@@ -1,0 +1,55 @@
+\pagestyle{plain}
+\chapter{Background}
+\label{chap:background}
+
+This chapter explains only the ideas that the rest of the report uses. More
+detail on all of them is in Goodfellow et al.~\cite{goodfellow2016deep}.
+
+\section{Images, tensors and fully connected networks}
+
+In PyTorch a colour image is a tensor of shape \shape{3, H, W} (red, green and
+blue channels), and a batch of $B$ images is \shape{B, 3, H, W}. A fully connected network (MLP) first flattens the image into one long vector.
+For a $128 \times 128$ image this is $3 \times 128 \times 128 = 49{,}152$
+values. Then it applies linear layers $\mathbf{y} = W\mathbf{x} + \mathbf{b}$,
+with a ReLU, $\max(0, z)$, in between. The weak point for images is that flattening loses the
+2-D layout: the network does not know which pixels are neighbours.
+
+\section{Convolution and pooling}
+
+A convolution layer slides a small kernel over the image and, at every
+position, multiplies it with the pixels under it and adds the result. The same
+kernel is used everywhere (weight sharing), which is why CNNs~\cite{lecun1998gradient}
+need far fewer weights than an MLP and work well on images. My script
+\code{learning/learning\_CNN.py} does one convolution with small numbers that
+can be checked by hand:
+\[
+\underbrace{\begin{bmatrix}1&2&3\\4&5&6\\7&8&9\end{bmatrix}}_{\text{image}}
+\ \star\
+\underbrace{\begin{bmatrix}1&0\\0&1\end{bmatrix}}_{\text{kernel}}
+=
+\begin{bmatrix}1{+}5 & 2{+}6\\ 4{+}8 & 5{+}9\end{bmatrix}
+=
+\begin{bmatrix}6 & 8\\ 12 & 14\end{bmatrix}.
+\]
+Without padding, a $k \times k$ kernel on an $n \times n$ image gives an
+$(n-k+1) \times (n-k+1)$ output, so a $3 \times 3$ kernel needs a padding of
+1 pixel to keep the size. A $2 \times 2$ max pooling keeps the largest value
+of each $2 \times 2$ block and halves the height and the width.
+
+\section{Softmax, cross-entropy and Adam}
+
+The last layer gives one score (logit) per class, $\mathbf{z} = (z_0, z_1)$.
+Softmax turns them into two numbers that add up to 1,
+$p_i = e^{z_i} / (e^{z_0} + e^{z_1})$, and the cross-entropy loss for an image
+of true class $y$ is $L = -\log p_y$. In PyTorch \code{nn.CrossEntropyLoss}
+applies the softmax itself, so the model has to output the raw logits. The
+weights are updated with Adam~\cite{kingma2015adam}, which adapts the step size
+of every weight and usually works with its default learning rate of 0.001.
+
+\section{Validation and test sets}
+
+A network with millions of weights can memorise a small training set
+(overfitting), so part of the data is held out. A \emph{validation} set is used
+to make choices, such as which epoch to keep. A \emph{test} set is only used once
+at the end, so its score is not biased by any choice. This difference matters
+in Chapter~\ref{chap:results}.

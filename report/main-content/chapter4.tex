@@ -1,0 +1,103 @@
+\pagestyle{plain}
+\chapter{Loading and Pre-processing the Images}
+\label{chap:loading}
+
+\section{From a PNG file to a tensor}
+
+Every image goes through the same three steps, both during training
+(\code{road\_sign\_dataset.py}) and during prediction (\code{predict\_one\_image.py}).
+Figure~\ref{fig:preprocess} shows them on one image.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/preprocess.png}
+\caption{Pre-processing of \code{road60.png}: the original image, the resized
+$128 \times 128$ image, and its three colour channels, each a \shape{128, 128} grid.}
+\label{fig:preprocess}
+\end{figure}
+
+\begin{enumerate}
+  \item \textbf{\code{Image.open(path).convert("RGB")}.}
+        All PNG files in the dataset are stored as RGBA (with a transparency
+        channel). Without the conversion the tensor would have 4 channels and the
+        first convolution layer, which expects 3, would give an error.
+  \item \textbf{\code{transforms.Resize((128, 128))}.}
+        The images have different sizes, but a batch needs one size.
+        $128 \times 128$ is a compromise: large enough that a stop sign is still
+        recognisable, small enough to train quickly on a CPU. The aspect ratio is
+        not kept, so a $300 \times 400$ image gets slightly squeezed, but this is
+        the same for every image.
+  \item \textbf{\code{transforms.ToTensor()}.}
+        Changes the layout from (height, width, channels) to
+        (channels, height, width), the order PyTorch expects, and divides the
+        values by 255 so they lie between 0 and 1.
+\end{enumerate}
+
+The script \code{checks/image\_to\_tensor.py} runs these steps on one image and
+prints the result. For \code{road60.png}:
+\begin{lstlisting}[style=plain]
+Shape: torch.Size([3, 128, 128])
+Data type: torch.float32
+Minimum value: tensor(0.0941)
+Maximum value: tensor(1.)
+Red channel shape: torch.Size([128, 128])
+Green channel shape: torch.Size([128, 128])
+Blue channel shape: torch.Size([128, 128])
+\end{lstlisting}
+
+No normalisation with a dataset mean and standard deviation was used, and no
+data augmentation (for example random flips or brightness changes). Augmentation
+is one of the improvements in Chapter~\ref{chap:future}.
+
+\section{The \code{RoadSignDataset} class}
+
+\code{RoadSignDataset} in \code{src/road\_sign\_dataset.py} gives PyTorch the
+images as (tensor, label) pairs. In its constructor it:
+\begin{enumerate}[noitemsep]
+  \item takes the sub-folder names of \code{data/processed} as class names and
+        sorts them, which gives \code{["stop", "traffic\_light"]}. Sorting
+        matters because the order in which folders are listed is not guaranteed,
+        and the prediction script assumes that 0 is stop and 1 is traffic light;
+  \item maps each class to a number, \code{\{"stop": 0, "traffic\_light": 1\}},
+        since the loss needs integer labels;
+  \item stores a list of 118 \code{(path, label)} pairs, keeping only
+        \code{.png}, \code{.jpg} and \code{.jpeg} files so that a stray file in a
+        class folder does not break training.
+\end{enumerate}
+Only the paths are stored. Each image is opened in \code{\_\_getitem\_\_} when
+it is needed, which would also work for a dataset that does not fit in memory.
+\code{dataset[0]} is \code{stop/Canada\_Stop\_sign.svg.png} with label 0, because
+capital letters come first in the sorted order.
+
+I wrote the class by hand instead of using \code{torchvision.datasets.ImageFolder},
+which does the same job, to see exactly how a folder name becomes a label. The
+earlier script \code{checks/check\_dataset.py} was my first test of this idea.
+
+\section{Batches with the DataLoader}
+
+A \code{DataLoader} stacks several samples into one batch. Table~\ref{tab:shapes-data}
+lists the shapes at each step of the data pipeline.
+
+\begin{table}[htbp]
+\centering
+\caption{Shapes produced by the data pipeline.}
+\label{tab:shapes-data}
+\small
+\begin{tabularx}{\textwidth}{@{}llX@{}}
+\toprule
+What & Shape & Meaning \\
+\midrule
+one image (\code{dataset[i][0]}) & \shape{3, 128, 128} & channels, height, width \\
+one label (\code{dataset[i][1]}) & Python \code{int} & 0 or 1 \\
+training batch of images & \shape{12, 3, 128, 128} & 12 images stacked \\
+training batch of labels & \shape{12} & e.g. \code{tensor([0, 1, 1, 0, \dots])} \\
+last training batch & \shape{10, 3, 128, 128} & $94 = 7 \times 12 + 10$ \\
+test batch in \code{test\_dataloader.py} & \shape{3, 3, 128, 128} & batch size 3 for easy printing \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Before training, \code{checks/test\_dataloader.py} looped over the 118 images
+in batches of 3 (39 full batches and a last batch of 1) and printed the shape
+and labels of each batch, to make sure the data reaches the model in the right
+form.

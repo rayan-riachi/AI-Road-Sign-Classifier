@@ -1,0 +1,42 @@
+\pagestyle{plain}
+\chapter{Limitations and Future Work}
+\label{chap:future}
+
+This was my first deep-learning project, so there are several things I would do
+differently next time. Table~\ref{tab:improve} lists the main ones.
+
+\begin{table}[!htbp]
+\centering
+\caption{Main limitations and what I would do about them.}
+\label{tab:improve}
+\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.6cm}X@{}}
+\toprule
+Limitation & What I would do \\
+\midrule
+Very small dataset (118 images) & Cut out every stop sign and traffic light from all 877 images with the XML boxes: 91 stop and 170 traffic light pictures that show only the sign. \\
+\addlinespace
+The model uses the background as a shortcut (Section~\ref{sec:why-stop-fails}) & The same cropping fixes this, because the cut-out pictures have almost no background. \\
+\addlinespace
+Results change from run to run & Set a random seed so that the same split comes back every time. \\
+\addlinespace
+No separate test set & Keep some images aside from the start and use them only once, at the very end. \\
+\addlinespace
+Overfitting after about 10 epochs & Make more training images by flipping them or changing their brightness a little, and add dropout. \\
+\addlinespace
+The model must always pick one of the two classes & Add a third class, ``other'', with the speed limit and crosswalk images. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Two small data issues}
+
+\begin{enumerate}[noitemsep]
+  \item \code{Canada\_Stop\_sign.svg.png} is a drawing, not a real photo, and it
+        is not from Kaggle. It should be moved to a separate folder of test images
+        before the next training run.
+  \item \code{road876.png} is missing from \code{data/processed/stop/}. The
+        prepare script would put it back, but its labels are doubtful
+        (Section~\ref{sec:why-stop-fails}), so it could also stay out. For now I left
+        both as they are, so the folder still matches the saved model.
+\end{enumerate}

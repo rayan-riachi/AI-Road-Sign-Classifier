@@ -1,0 +1,91 @@
+\pagestyle{plain}
+\chapter{Introduction}
+\label{chap:intro}
+
+\section{Goal of the project}
+
+The goal of this project is to build, train and test an image classifier that
+looks at a photo and answers one question: \emph{is this a stop sign or a
+traffic light?} I did it to learn the whole deep-learning workflow by doing
+every step myself: getting a dataset, turning its labels into a usable form, loading
+images as tensors, writing a neural network in PyTorch~\cite{paszke2019pytorch},
+training it, and using it on new images.
+
+What the program does and does not do:
+\begin{itemize}[noitemsep]
+  \item It is \textbf{image classification}: one label for the whole photo.
+  \item It is \textbf{not object detection}: it does not draw a box around the
+        sign, it cannot find several signs in one photo, and it does not read
+        the colour of the traffic light.
+  \item It always answers one of the two classes. It has no ``none of these''
+        answer, so a photo of a speed limit sign still gets called a stop sign
+        or a traffic light.
+\end{itemize}
+
+\section{Overview of the work}
+
+Figure~\ref{fig:pipeline} shows the whole pipeline. Each box is one Python
+script, and the chapters of this report follow the same order.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=0.45cm and 0.45cm,
+  box/.style={draw, rounded corners=2pt, fill=gray!8, align=center, font=\scriptsize, minimum height=1.05cm, text width=3.7cm},
+  data/.style={draw, fill=white, align=center, font=\scriptsize, minimum height=1.05cm, text width=3.7cm},
+  arr/.style={-{Stealth[length=2mm]}, thick, gray!70!black}]
+\node[data] (raw) {Kaggle dataset\\877 PNG images\\877 XML label files};
+\node[box, right=of raw] (prep) {\code{prepare\_kaggle\_dataset.py}\\keep ``pure'' images};
+\node[data, right=of prep] (proc) {\code{data/processed/}\\stop/ \ traffic\_light/\\118 images};
+\node[box, below=of proc] (ds) {\code{road\_sign\_dataset.py}\\RGB, $128{\times}128$, tensor};
+\node[box, left=of ds] (train) {\code{train.py}\\CNN from \code{model\_CNN.py}\\50 epochs, Adam};
+\node[data, left=of train] (pth) {\code{models/}\\\code{best\_road\_sign\_model.pth}\\trained weights};
+\node[box, below=of pth] (pred) {\code{predict\_one\_image.py}\\stop or traffic\_light\\+ softmax scores};
+\draw[arr] (raw) -- (prep); \draw[arr] (prep) -- (proc); \draw[arr] (proc) -- (ds);
+\draw[arr] (ds) -- (train); \draw[arr] (train) -- (pth); \draw[arr] (pth) -- (pred);
+\end{tikzpicture}
+\caption{The project pipeline. Grey boxes are scripts in \code{src/}, white boxes are data or files on disk.}
+\label{fig:pipeline}
+\end{figure}
+
+\section{Summary of the results}
+
+\begin{itemize}[noitemsep]
+  \item Out of 877 Kaggle images, only 118 contain \emph{only} a stop sign or
+        \emph{only} a traffic light, so the dataset is very small.
+  \item The CNN reached a best held-out accuracy of \textbf{91.67\,\%}
+        (22 of 24 images) at epoch 10 (other random splits gave between 79 and
+        96\,\%). After about 20 epochs the model
+        memorised the training images (100\,\% training accuracy) and the
+        held-out accuracy fell to 75\,\%.
+  \item On 50 Kaggle images that were never used in training or validation,
+        the saved model was right 36 times. It does well on traffic lights
+        (33/37) but badly on small, far-away stop signs (3/13). Chapter~\ref{chap:results}
+        explains this with the size of the signs in the images.
+\end{itemize}
+
+\section{Tools}
+
+\begin{table}[htbp]
+\centering
+\caption{Software used in the project (versions from the project's virtual environment).}
+\label{tab:tools}
+\small
+\begin{tabularx}{\textwidth}{@{}llX@{}}
+\toprule
+Tool & Version & What it is used for \\
+\midrule
+Python & 3.12 & language for all scripts \\
+PyTorch (\code{torch}) & 2.8.0 & tensors, layers, loss, optimizer, training \\
+torchvision & 0.23.0 & \code{Resize} and \code{ToTensor} transforms \\
+Pillow (\code{PIL}) & 12.2.0 & opening image files, RGB conversion \\
+\code{xml.etree.ElementTree} & built-in & reading the Kaggle XML labels \\
+\code{pathlib}, \code{shutil} & built-in & paths and copying files \\
+Matplotlib & -- & the figures of this report \\
+PyCharm & -- & editor; the project uses a virtual environment \code{venv312} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+All training was done on a laptop CPU. No GPU was needed because the dataset
+and the network are both small.
